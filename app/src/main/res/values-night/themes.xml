@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.LocationAlarm" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">#90CAF9</item>
+        <item name="colorOnPrimary">#0D2A4A</item>
+    </style>
+</resources>

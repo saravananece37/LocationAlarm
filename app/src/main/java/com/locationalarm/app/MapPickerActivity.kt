@@ -1,43 +1,54 @@
 package com.locationalarm.app
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationManager
 import android.os.Bundle
+import android.view.View
+import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.SeekBar
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import org.json.JSONArray
+import org.json.JSONObject
 import org.osmdroid.config.Configuration
-import org.osmdroid.events.MapListener
-import org.osmdroid.events.ScrollEvent
-import org.osmdroid.events.ZoomEvent
+import org.osmdroid.events.MapEventsReceiver
 import org.osmdroid.tileprovider.cachemanager.CacheManager
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.CustomZoomButtonsController
 import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.MapEventsOverlay
+import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
-class MapPickerActivity : AppCompatActivity() {
+class MapPickerActivity : ToneActivity() {
 
     private lateinit var map: MapView
     private lateinit var etName: EditText
     private lateinit var tvRadius: TextView
+    private lateinit var tvSelected: TextView
+    private lateinit var btnTone: Button
+    private lateinit var spTag: Spinner
+    private lateinit var spLead: Spinner
+    private lateinit var spRing: Spinner
+    private lateinit var marker: Marker
     private val circle = Polygon()
+    private var selected: GeoPoint? = null
+    private var autoName: String? = null
     private var radiusM = 2000
+    private var toneUri = ""
+    private var editId = 0L
+    private val coordRe = Regex("""^\s*(-?\d+(\.\d+)?)\s*[,; ]\s*(-?\d+(\.\d+)?)\s*$""")
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,32 +64,70 @@ class MapPickerActivity : AppCompatActivity() {
         map = findViewById(R.id.map)
         etName = findViewById(R.id.etName)
         tvRadius = findViewById(R.id.tvRadius)
+        tvSelected = findViewById(R.id.tvSelected)
+        btnTone = findViewById(R.id.btnTone)
+        spTag = findViewById(R.id.spTag)
+        spLead = findViewById(R.id.spLead)
+        spRing = findViewById(R.id.spRing)
 
         map.setTileSource(TileSourceFactory.MAPNIK)
         map.setMultiTouchControls(true)
         map.zoomController.setVisibility(CustomZoomButtonsController.Visibility.NEVER)
 
-        val start = lastKnown()
-        if (start != null) {
-            map.controller.setZoom(14.0)
-            map.controller.setCenter(GeoPoint(start.latitude, start.longitude))
-        } else {
-            map.controller.setZoom(5.0)
-            map.controller.setCenter(GeoPoint(20.59, 78.96))
-        }
+        spTag.adapter = adapter(Tags.names.mapIndexed { i, n -> "${Tags.emojis[i]} $n" })
+        spLead.adapter = adapter(LEAD_VALUES.map { leadLabel(it) })
+        spRing.adapter = adapter(RING_VALUES.map { ringLabel(it) })
 
+        // overlays: tap receiver (bottom), radius circle, marker. Circle + marker stay hidden until a place is chosen.
+        val recv = object : MapEventsReceiver {
+            override fun singleTapConfirmedHelper(p: GeoPoint?): Boolean { if (p != null) select(p, null); return true }
+            override fun longPressHelper(p: GeoPoint?): Boolean { if (p != null) select(p, null); return true }
+        }
+        map.overlays.add(MapEventsOverlay(recv))
         circle.fillPaint.color = 0x331565C0
         circle.outlinePaint.color = 0xFF1565C0.toInt()
         circle.outlinePaint.strokeWidth = 4f
-        circle.setOnClickListener { _, _, _ -> true }
+        circle.setOnClickListener { _, _, _ -> false }
+        circle.isEnabled = false
         map.overlays.add(circle)
-        map.addMapListener(object : MapListener {
-            override fun onScroll(event: ScrollEvent?): Boolean { updateCircle(); return false }
-            override fun onZoom(event: ZoomEvent?): Boolean { updateCircle(); return false }
-        })
+        marker = Marker(map)
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+        marker.setOnMarkerClickListener { _, _ -> true }
+        marker.isEnabled = false
+        map.overlays.add(marker)
+
+        setActionsEnabled(false)
+
+        editId = intent.getLongExtra("edit_id", 0L)
+        val editing = editId != 0L
+        var startPoint: GeoPoint? = null
+        if (editing) {
+            etName.setText(intent.getStringExtra("name") ?: "")
+            radiusM = intent.getIntExtra("r", 2000)
+            toneUri = intent.getStringExtra("tone") ?: ""
+            spTag.setSelection(intent.getIntExtra("tag", 0).coerceIn(0, Tags.names.size - 1))
+            spLead.setSelection(LEAD_VALUES.indexOf(intent.getIntExtra("lead", 0)).coerceAtLeast(0))
+            spRing.setSelection(RING_VALUES.indexOf(intent.getIntExtra("ring", 0)).coerceAtLeast(0))
+            startPoint = GeoPoint(intent.getDoubleExtra("lat", 0.0), intent.getDoubleExtra("lng", 0.0))
+            findViewById<View>(R.id.rowActions1).visibility = View.GONE
+            findViewById<View>(R.id.rowActions2).visibility = View.GONE
+            findViewById<View>(R.id.cbStar).visibility = View.GONE
+            findViewById<View>(R.id.btnSaveChanges).visibility = View.VISIBLE
+            findViewById<View>(R.id.boxOptions).visibility = View.VISIBLE
+        }
+        updateToneLabel()
+
+        val last = lastKnownLocation(this)
+        when {
+            startPoint != null -> { map.controller.setZoom(15.0); map.controller.setCenter(startPoint) }
+            last != null -> { map.controller.setZoom(12.0); map.controller.setCenter(GeoPoint(last.latitude, last.longitude)) }
+            else -> { map.controller.setZoom(5.0); map.controller.setCenter(GeoPoint(20.59, 78.96)) }
+        }
+        tvRadius.text = "Ring when within ${fmtDistance(radiusM.toFloat())} of the destination"
+        if (startPoint != null) select(startPoint, intent.getStringExtra("name"))
 
         val seek = findViewById<SeekBar>(R.id.seekRadius)
-        seek.progress = radiusM / 250 - 1
+        seek.progress = (radiusM / 250 - 1).coerceIn(0, 199)
         seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(s: SeekBar?, progress: Int, fromUser: Boolean) {
                 radiusM = (progress + 1) * 250
@@ -87,85 +136,172 @@ class MapPickerActivity : AppCompatActivity() {
             override fun onStartTrackingTouch(s: SeekBar?) {}
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
-        updateCircle()
 
+        findViewById<Button>(R.id.btnMore).setOnClickListener {
+            val box = findViewById<View>(R.id.boxOptions)
+            box.visibility = if (box.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        btnTone.setOnClickListener { chooseTone(toneUri) { toneUri = it; updateToneLabel() } }
         findViewById<Button>(R.id.btnSearch).setOnClickListener { search() }
         findViewById<Button>(R.id.btnMyLoc).setOnClickListener {
-            val l = lastKnown()
-            if (l == null) toast("No GPS location yet. Open the sky view or turn GPS on.")
+            val l = lastKnownLocation(this)
+            if (l == null) toast("No GPS location yet. Turn GPS on and wait a moment.")
             else {
                 map.controller.setZoom(15.0)
                 map.controller.animateTo(GeoPoint(l.latitude, l.longitude))
             }
         }
         findViewById<Button>(R.id.btnOffline).setOnClickListener { saveOffline() }
-        findViewById<Button>(R.id.btnSaveOnly).setOnClickListener { done(start = false, star = true) }
-        findViewById<Button>(R.id.btnStart).setOnClickListener {
-            done(start = true, star = findViewById<CheckBox>(R.id.cbStar).isChecked)
-        }
+        findViewById<Button>(R.id.btnSaveOnly).setOnClickListener { done("star") }
+        findViewById<Button>(R.id.btnAddTrip).setOnClickListener { done("trip") }
+        findViewById<Button>(R.id.btnStart).setOnClickListener { done("start") }
+        findViewById<Button>(R.id.btnSaveChanges).setOnClickListener { done("edit") }
     }
 
-    private fun updateCircle() {
-        val c = map.mapCenter
-        circle.setPoints(Polygon.pointsAsCircle(GeoPoint(c.latitude, c.longitude), radiusM.toDouble()))
-        tvRadius.text = "Ring when within ${fmtDistance(radiusM.toFloat())} of the pin"
+    private fun adapter(items: List<String>): ArrayAdapter<String> =
+        ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, items)
+
+    private fun setActionsEnabled(on: Boolean) {
+        for (id in intArrayOf(R.id.btnSaveOnly, R.id.btnAddTrip, R.id.btnStart, R.id.btnSaveChanges))
+            findViewById<Button>(id).isEnabled = on
+    }
+
+    private fun updateToneLabel() {
+        btnTone.text = "🔔 Tone: ${toneTitle(this, toneUri)}"
+    }
+
+    /** The user chose this point on the map (tap, long-press, search result or typed coordinates). */
+    private fun select(p: GeoPoint, name: String?) {
+        selected = p
+        marker.position = p
+        marker.isEnabled = true
+        circle.isEnabled = true
+        setActionsEnabled(true)
+        updateCircle()
+
+        val me = lastKnownLocation(this)
+        val dist = if (me != null) {
+            val r = FloatArray(1)
+            Location.distanceBetween(me.latitude, me.longitude, p.latitude, p.longitude, r)
+            " • about ${fmtDistance(r[0])} from you"
+        } else ""
+        tvSelected.text = "📍 " + String.format("%.5f, %.5f", p.latitude, p.longitude) + dist
+
+        if (etName.text.toString() == autoName) etName.setText("")
+        autoName = null
+        if (name != null) {
+            if (etName.text.isNullOrBlank()) { etName.setText(name); autoName = name }
+        } else reverseName(p)
         map.invalidate()
     }
 
-    private fun done(start: Boolean, star: Boolean) {
-        val c = map.mapCenter
-        var name = etName.text.toString().trim()
-        if (name.isEmpty()) name = String.format("%.4f, %.4f", c.latitude, c.longitude)
-        setResult(
-            RESULT_OK,
-            Intent().putExtra("name", name)
-                .putExtra("lat", c.latitude)
-                .putExtra("lng", c.longitude)
-                .putExtra("r", radiusM)
-                .putExtra("start", start)
-                .putExtra("star", star)
-        )
-        finish()
+    private fun updateCircle() {
+        tvRadius.text = "Ring when within ${fmtDistance(radiusM.toFloat())} of the destination"
+        val s = selected ?: return
+        circle.setPoints(Polygon.pointsAsCircle(s, radiusM.toDouble()))
+        map.invalidate()
     }
 
-    @SuppressLint("MissingPermission")
-    private fun lastKnown(): Location? {
-        if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return null
-        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
-            .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: Exception) { null } }
-            .maxByOrNull { it.time }
+    /** Looks up a place name when online. Offline it simply stays empty and you type a name. */
+    private fun reverseName(p: GeoPoint) {
+        Thread {
+            try {
+                val u = URL("https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=${p.latitude}&lon=${p.longitude}")
+                val con = u.openConnection() as HttpURLConnection
+                con.setRequestProperty("User-Agent", "LocationAlarmApp/1.0")
+                con.connectTimeout = 6000
+                con.readTimeout = 6000
+                val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
+                var nm = o.optString("name")
+                if (nm.isBlank()) nm = o.optString("display_name").split(",")[0]
+                if (nm.isNotBlank()) runOnUiThread {
+                    if (selected == p && etName.text.isNullOrBlank()) { etName.setText(nm); autoName = nm }
+                }
+            } catch (e: Exception) { }
+        }.start()
+    }
+
+    private fun done(action: String) {
+        val s = selected
+        if (s == null) {
+            toast("Tap on the map to choose a destination first")
+            return
+        }
+        val needName = action != "start" || findViewById<CheckBox>(R.id.cbStar).isChecked
+        val base = Place(
+            editId, etName.text.toString().trim(), s.latitude, s.longitude, radiusM,
+            spTag.selectedItemPosition, toneUri, RING_VALUES[spRing.selectedItemPosition],
+            LEAD_VALUES[spLead.selectedItemPosition]
+        )
+        val ok = when (action) {
+            "start" -> "Start alarm"
+            "trip" -> "Add to trip"
+            "edit" -> "Save changes"
+            else -> "Save place"
+        }
+        ConfirmDialog.show(this, base, askName = true, requireName = needName, allowRadius = false, okText = ok) { p ->
+            setResult(
+                RESULT_OK,
+                Intent().putExtra("action", action)
+                    .putExtra("edit_id", editId)
+                    .putExtra("name", p.name)
+                    .putExtra("lat", p.lat)
+                    .putExtra("lng", p.lng)
+                    .putExtra("r", p.radiusM)
+                    .putExtra("tag", p.tag)
+                    .putExtra("tone", p.toneUri)
+                    .putExtra("ring", p.ringSec)
+                    .putExtra("lead", p.leadMin)
+                    .putExtra("star", findViewById<CheckBox>(R.id.cbStar).isChecked)
+            )
+            finish()
+        }
     }
 
     private fun search() {
         val q = findViewById<EditText>(R.id.etSearch).text.toString().trim()
         if (q.isEmpty()) return
+        // typed coordinates work fully offline, e.g. "12.9716, 77.5946"
+        val m = coordRe.find(q)
+        if (m != null) {
+            val lat = m.groupValues[1].toDouble()
+            val lng = m.groupValues[3].toDouble()
+            if (lat in -90.0..90.0 && lng in -180.0..180.0) {
+                val p = GeoPoint(lat, lng)
+                map.controller.setZoom(15.0)
+                map.controller.setCenter(p)
+                select(p, null)
+                return
+            }
+        }
         Thread {
             try {
-                val u = URL("https://nominatim.openstreetmap.org/search?format=json&limit=1&q=" + URLEncoder.encode(q, "UTF-8"))
+                val u = URL("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + URLEncoder.encode(q, "UTF-8"))
                 val con = u.openConnection() as HttpURLConnection
                 con.setRequestProperty("User-Agent", "LocationAlarmApp/1.0")
                 con.connectTimeout = 8000
                 con.readTimeout = 8000
-                val txt = con.inputStream.bufferedReader().use { it.readText() }
-                val arr = JSONArray(txt)
-                if (arr.length() == 0) {
-                    runOnUiThread { toast("Place not found") }
-                } else {
-                    val o = arr.getJSONObject(0)
-                    val lat = o.getString("lat").toDouble()
-                    val lon = o.getString("lon").toDouble()
-                    val nm = o.optString("display_name").split(",")[0]
-                    runOnUiThread {
-                        map.controller.setZoom(14.0)
-                        map.controller.setCenter(GeoPoint(lat, lon))
-                        if (etName.text.isNullOrBlank()) etName.setText(nm)
-                    }
-                }
+                val arr = JSONArray(con.inputStream.bufferedReader().use { it.readText() })
+                runOnUiThread { showResults(arr) }
             } catch (e: Exception) {
-                runOnUiThread { toast("Search needs internet") }
+                runOnUiThread { toast("Search needs internet. Offline you can tap the map or type coordinates like 12.97, 77.59") }
             }
         }.start()
+    }
+
+    private fun showResults(arr: JSONArray) {
+        if (arr.length() == 0) { toast("Place not found"); return }
+        val names = ArrayList<String>()
+        for (i in 0 until arr.length()) names.add(arr.getJSONObject(i).optString("display_name").take(90))
+        fun go(i: Int) {
+            val o = arr.getJSONObject(i)
+            val p = GeoPoint(o.getString("lat").toDouble(), o.getString("lon").toDouble())
+            map.controller.setZoom(14.0)
+            map.controller.setCenter(p)
+            select(p, o.optString("display_name").split(",")[0])
+        }
+        if (arr.length() == 1) go(0)
+        else AlertDialog.Builder(this).setTitle("Which one?").setItems(names.toTypedArray()) { _, w -> go(w) }.show()
     }
 
     private fun saveOffline() {

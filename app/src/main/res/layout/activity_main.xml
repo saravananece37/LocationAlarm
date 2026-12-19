@@ -3,7 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F4F6FA"
+    android:background="@color/bg"
     android:fillViewport="true">
 
     <LinearLayout
@@ -17,7 +17,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:text="Welcome to Location Alarm 👋"
-            android:textColor="#0D47A1"
+            android:textColor="@color/title"
             android:textSize="24sp"
             android:textStyle="bold" />
 
@@ -26,7 +26,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:text="Relax on your journey. Pick your destination and the alarm rings when you get close - works offline using GPS."
-            android:textColor="#455A64"
+            android:textColor="@color/text_secondary"
             android:textSize="14sp" />
 
         <com.google.android.material.card.MaterialCardView
@@ -35,7 +35,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:visibility="gone"
-            app:cardBackgroundColor="#E3F2FD"
+            app:cardBackgroundColor="@color/card_active"
             app:cardCornerRadius="16dp"
             app:cardElevation="0dp">
 
@@ -49,7 +49,7 @@
                     android:id="@+id/tvActiveTitle"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:textColor="#0D47A1"
+                    android:textColor="@color/title"
                     android:textSize="18sp"
                     android:textStyle="bold" />
 
@@ -58,8 +58,25 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:textColor="#263238"
+                    android:textColor="@color/text_primary"
                     android:textSize="15sp" />
+
+                <TextView
+                    android:id="@+id/tvActiveGps"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:textColor="@color/text_secondary"
+                    android:textSize="13sp" />
+
+                <Button
+                    android:id="@+id/btnSnooze"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Snooze"
+                    android:visibility="gone" />
 
                 <Button
                     android:id="@+id/btnStop"
@@ -78,12 +95,95 @@
             android:text="＋  Choose destination on map"
             android:textSize="16sp" />
 
+        <com.google.android.material.card.MaterialCardView
+            android:id="@+id/cardDraft"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:visibility="gone"
+            app:cardCornerRadius="16dp"
+            app:cardElevation="2dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:padding="12dp">
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="🧳 Trip builder (stops ring in order)"
+                    android:textColor="@color/title"
+                    android:textSize="17sp"
+                    android:textStyle="bold" />
+
+                <EditText
+                    android:id="@+id/etDraftName"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:hint="Trip name (optional)"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textColor="@color/text_primary" />
+
+                <LinearLayout
+                    android:id="@+id/listDraft"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <Spinner
+                    android:id="@+id/spDraftBackup"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp" />
+
+                <Button
+                    android:id="@+id/btnDraftAdd"
+                    style="@style/Widget.Material3.Button.OutlinedButton"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="＋ Add another stop on map" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <Button
+                        android:id="@+id/btnDraftSave"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="Save trip" />
+
+                    <Button
+                        android:id="@+id/btnDraftClear"
+                        style="@style/Widget.Material3.Button.OutlinedButton"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:text="Clear" />
+                </LinearLayout>
+
+                <Button
+                    android:id="@+id/btnDraftStart"
+                    android:layout_width="match_parent"
+                    android:layout_height="56dp"
+                    android:layout_marginTop="8dp"
+                    android:text="⏰ Start trip" />
+            </LinearLayout>
+        </com.google.android.material.card.MaterialCardView>
+
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:text="★ Starred places"
-            android:textColor="#0D47A1"
+            android:textColor="@color/title"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -92,8 +192,8 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="No starred places yet. Tick 'Save to starred' while choosing a destination."
-            android:textColor="#607D8B" />
+            android:text="No starred places yet. Use 'Save only' or tick 'Also save to starred places' on the map screen."
+            android:textColor="@color/text_secondary" />
 
         <LinearLayout
             android:id="@+id/listStarred"
@@ -105,57 +205,71 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="Alarm settings"
-            android:textColor="#0D47A1"
+            android:text="🧳 Saved trips"
+            android:textColor="@color/title"
             android:textSize="18sp"
             android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/tvRing"
+            android:id="@+id/tvNoTrips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:textColor="#263238"
-            android:textSize="15sp" />
+            android:layout_marginTop="4dp"
+            android:text="No saved trips. Add stops to the trip builder and tap Save trip."
+            android:textColor="@color/text_secondary" />
 
-        <SeekBar
-            android:id="@+id/seekRing"
+        <LinearLayout
+            android:id="@+id/listTrips"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:max="19" />
-
-        <CheckBox
-            android:id="@+id/cbVibrate"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Vibrate while ringing" />
-
-        <CheckBox
-            android:id="@+id/cbMaxVol"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Force maximum alarm volume" />
+            android:orientation="vertical" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Keeps running in the background. If your phone (Oppo/ColorOS) stops it, allow background running:"
-            android:textColor="#607D8B"
-            android:textSize="13sp" />
+            android:layout_marginTop="24dp"
+            android:text="🔁 Recurring alarms"
+            android:textColor="@color/title"
+            android:textSize="18sp"
+            android:textStyle="bold" />
 
-        <Button
-            android:id="@+id/btnBattery"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+        <TextView
+            android:id="@+id/tvNoSched"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Battery: don't optimise this app" />
+            android:layout_marginTop="4dp"
+            android:text="None yet. Open a starred place or saved trip and choose 'Repeat on a schedule'."
+            android:textColor="@color/text_secondary" />
 
-        <Button
-            android:id="@+id/btnAppInfo"
-            style="@style/Widget.Material3.Button.OutlinedButton"
+        <LinearLayout
+            android:id="@+id/listSched"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Open app settings (allow background activity)" />
+            android:orientation="vertical" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="16dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnHistory"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="🕘 History" />
+
+            <Button
+                android:id="@+id/btnSettings"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:text="⚙ Settings" />
+        </LinearLayout>
     </LinearLayout>
 </ScrollView>

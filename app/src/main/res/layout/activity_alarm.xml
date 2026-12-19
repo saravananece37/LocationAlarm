@@ -14,10 +14,11 @@
         android:textSize="72sp" />
 
     <TextView
+        android:id="@+id/tvTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="You are almost there!"
+        android:gravity="center"
         android:textColor="#FFFFFF"
         android:textSize="28sp"
         android:textStyle="bold" />
@@ -38,4 +39,13 @@
         android:layout_marginTop="48dp"
         android:text="STOP ALARM"
         android:textSize="20sp" />
+
+    <Button
+        android:id="@+id/btnSnooze"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        android:layout_width="match_parent"
+        android:layout_height="64dp"
+        android:layout_marginTop="12dp"
+        android:textColor="#FFFFFF"
+        android:textSize="16sp" />
 </LinearLayout>

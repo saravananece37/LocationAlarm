@@ -27,9 +27,17 @@ class AlarmActivity : AppCompatActivity() {
                 WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
         )
         setContentView(R.layout.activity_alarm)
+        findViewById<TextView>(R.id.tvTitle).text = intent.getStringExtra("title") ?: "You are almost there!"
         findViewById<TextView>(R.id.tvName).text = intent.getStringExtra("name") ?: ""
+        val snooze = intent.getIntExtra("snooze", 5)
         findViewById<Button>(R.id.btnDismiss).setOnClickListener {
             startService(Intent(this, LocationService::class.java).setAction(LocationService.ACTION_STOP))
+            finish()
+        }
+        val bs = findViewById<Button>(R.id.btnSnooze)
+        bs.text = "SNOOZE $snooze MIN"
+        bs.setOnClickListener {
+            startService(Intent(this, LocationService::class.java).setAction(LocationService.ACTION_SNOOZE))
             finish()
         }
         ContextCompat.registerReceiver(

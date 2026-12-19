@@ -27,6 +27,8 @@ jobs:
             echo "::error::app/build.gradle is missing in $DIR. The app folder was not uploaded completely."
             exit 1
           fi
+          echo "---- settings.gradle ----"; cat "$DIR/settings.gradle"
+          echo "---- app/build.gradle (first lines) ----"; head -5 "$DIR/app/build.gradle"
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4

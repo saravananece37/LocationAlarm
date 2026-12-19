@@ -140,7 +140,7 @@ class LocationService : Service(), LocationListener {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_START -> {
-                val t = Trip.fromString(intent.getStringExtra("trip") ?: "")
+                val t = Trip.fromString(intent?.getStringExtra("trip") ?: "")
                 if (t == null || t.stops.isEmpty()) {
                     quickExit()
                     return START_NOT_STICKY

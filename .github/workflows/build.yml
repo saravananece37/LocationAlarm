@@ -40,7 +40,24 @@ jobs:
 
       - name: Build debug APK
         working-directory: ${{ steps.proj.outputs.dir }}
-        run: gradle assembleDebug --no-daemon --stacktrace
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Show only the errors
+        if: failure()
+        working-directory: ${{ steps.proj.outputs.dir }}
+        run: |
+          echo "=========== COPY FROM HERE ==========="
+          grep -nE "^e: |What went wrong|Execution failed|not found|Could not" -A6 build.log | head -150 || true
+          echo "=========== COPY TO HERE ==========="
+
+      - name: Save full log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: ${{ steps.proj.outputs.dir }}/build.log
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,8 +1,0 @@
-<resources>
-    <color name="bg">#10151C</color>
-    <color name="surface">#1B2330</color>
-    <color name="title">#90CAF9</color>
-    <color name="text_primary">#ECEFF1</color>
-    <color name="text_secondary">#90A4AE</color>
-    <color name="card_active">#1E3A5F</color>
-</resources>

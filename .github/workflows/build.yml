@@ -10,16 +10,39 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      - name: Find the project folder
+        id: proj
+        run: |
+          echo "Files in repo root:"
+          ls -la
+          F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
+          if [ -z "$F" ]; then
+            echo "::error::settings.gradle was not found. Upload ALL files of the zip (settings.gradle, build.gradle, gradle.properties and the app folder) to the repo."
+            exit 1
+          fi
+          DIR=$(dirname "$F")
+          echo "Project folder: $DIR"
+          if [ ! -f "$DIR/app/build.gradle" ]; then
+            echo "::error::app/build.gradle is missing in $DIR. The app folder was not uploaded completely."
+            exit 1
+          fi
+          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
       - name: Build debug APK
+        working-directory: ${{ steps.proj.outputs.dir }}
         run: gradle assembleDebug --no-daemon --stacktrace
+
       - uses: actions/upload-artifact@v4
         with:
           name: LocationAlarm-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk

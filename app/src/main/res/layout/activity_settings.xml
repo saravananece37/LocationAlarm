@@ -125,7 +125,7 @@
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <Button android:id="@+id/btnExport" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Export places, trips, history & settings" />
+        <Button android:id="@+id/btnExport" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Export places, trips, history &amp; settings" />
         <Button android:id="@+id/btnImport" style="@style/Widget.Material3.Button.OutlinedButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginBottom="24dp" android:text="Restore from backup file" />
     </LinearLayout>
 </ScrollView>

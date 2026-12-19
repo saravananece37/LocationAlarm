@@ -1,4 +1,4 @@
-name: Build APK
+name: Build APK and Play Store bundle
 
 on:
   push:
@@ -14,21 +14,16 @@ jobs:
       - name: Find the project folder
         id: proj
         run: |
-          echo "Files in repo root:"
-          ls -la
           F=$(find . -name settings.gradle -not -path './.git/*' | head -n 1)
           if [ -z "$F" ]; then
-            echo "::error::settings.gradle was not found. Upload ALL files of the zip (settings.gradle, build.gradle, gradle.properties and the app folder) to the repo."
+            echo "::error::settings.gradle was not found. Upload ALL files of the project to the repo."
             exit 1
           fi
           DIR=$(dirname "$F")
-          echo "Project folder: $DIR"
           if [ ! -f "$DIR/app/build.gradle" ]; then
-            echo "::error::app/build.gradle is missing in $DIR. The app folder was not uploaded completely."
+            echo "::error::app/build.gradle is missing in $DIR."
             exit 1
           fi
-          echo "---- settings.gradle ----"; cat "$DIR/settings.gradle"
-          echo "---- app/build.gradle (first lines) ----"; head -5 "$DIR/app/build.gradle"
           echo "dir=$DIR" >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-java@v4
@@ -38,30 +33,61 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.11.1'
 
-      - name: Build debug APK
+      - name: Build debug APK (for testing on your phone)
         working-directory: ${{ steps.proj.outputs.dir }}
         run: |
           set -o pipefail
           gradle assembleDebug --no-daemon --console=plain 2>&1 | tee build.log
+
+      - name: Prepare upload key
+        id: key
+        env:
+          KS_B64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KS_B64" ]; then
+            echo "::warning::Secret UPLOAD_KEYSTORE_BASE64 is not set - skipping the Play Store bundle."
+            echo "have=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "have=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build signed release bundle (.aab) for Google Play
+        if: steps.key.outputs.have == 'true'
+        working-directory: ${{ steps.proj.outputs.dir }}
+        env:
+          UPLOAD_KEYSTORE_FILE: ${{ runner.temp }}/upload.jks
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: |
+          set -o pipefail
+          gradle bundleRelease --no-daemon --console=plain 2>&1 | tee build-release.log
 
       - name: Show only the errors
         if: failure()
         working-directory: ${{ steps.proj.outputs.dir }}
         run: |
           echo "=========== COPY FROM HERE ==========="
-          grep -nE "^e: |What went wrong|Execution failed|not found|Could not" -A6 build.log | head -150 || true
+          grep -nE "^e: |What went wrong|Execution failed|not found|Could not" -A6 build*.log | head -150 || true
           echo "=========== COPY TO HERE ==========="
 
-      - name: Save full log
+      - name: Save full logs
         if: failure()
         uses: actions/upload-artifact@v4
         with:
           name: build-log
-          path: ${{ steps.proj.outputs.dir }}/build.log
+          path: ${{ steps.proj.outputs.dir }}/build*.log
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LocationAlarm-apk
+          name: LocationAlarm-debug-apk
           path: ${{ steps.proj.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.have == 'true'
+        with:
+          name: LocationAlarm-PLAY-STORE-aab
+          path: ${{ steps.proj.outputs.dir }}/app/build/outputs/bundle/release/app-release.aab

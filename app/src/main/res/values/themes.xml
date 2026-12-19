@@ -2,5 +2,6 @@
     <style name="Theme.LocationAlarm" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="colorPrimary">#1565C0</item>
         <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="android:windowBackground">@color/bg</item>
     </style>
 </resources>

@@ -48,6 +48,8 @@ class LocationService : Service(), LocationListener {
         const val CH_WARN = "gps_warning"
         const val NOTIF_ID = 42
         const val WARN_ID = 43
+        const val CH_ARRIVE = "arrival_message"
+        const val ARRIVE_ID = 44
         const val RC_BACKUP = 501
         const val RC_AGAIN = 502
 
@@ -135,6 +137,7 @@ class LocationService : Service(), LocationListener {
         alarmCh.enableVibration(false)
         nm.createNotificationChannel(alarmCh)
         nm.createNotificationChannel(NotificationChannel(CH_WARN, "GPS warnings", NotificationManager.IMPORTANCE_HIGH))
+        nm.createNotificationChannel(NotificationChannel(CH_ARRIVE, "Arrival message", NotificationManager.IMPORTANCE_HIGH))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -289,7 +292,23 @@ class LocationService : Service(), LocationListener {
         val l = lastLoc
         val lat = l?.latitude ?: place.lat
         val lng = l?.longitude ?: place.lng
-        Sms.send(this, store.smsNumber, "I have reached ${place.name}. My location: https://maps.google.com/?q=$lat,$lng")
+        val text = "I have reached ${place.name}. My location: https://maps.google.com/?q=$lat,$lng"
+        // Google Play does not allow apps to send SMS silently, so we open the user's own
+        // messaging app with the message ready; the user just taps Send.
+        val sms = Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + Uri.encode(store.smsNumber)))
+            .putExtra("sms_body", text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pi = PendingIntent.getActivity(this, 6, sms, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val who = store.smsName.ifEmpty { store.smsNumber }
+        val n = NotificationCompat.Builder(this, CH_ARRIVE)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle("Tell $who you arrived")
+            .setContentText("Tap to open your messages with the text ready to send.")
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        try { getSystemService(NotificationManager::class.java).notify(ARRIVE_ID, n) } catch (e: Exception) { }
     }
 
     // ------------------------------------------------------------------ ringing

@@ -81,12 +81,12 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Family SMS"
+            android:text="Arrival message"
             android:textColor="@color/title"
             android:textSize="17sp"
             android:textStyle="bold" />
 
-        <CheckBox android:id="@+id/cbSms" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Send an SMS with my location when I reach my final stop" />
+        <CheckBox android:id="@+id/cbSms" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="When I reach my final stop, offer to text my location to a contact (you tap Send)" />
         <Button
             android:id="@+id/btnContact"
             style="@style/Widget.Material3.Button.OutlinedButton"

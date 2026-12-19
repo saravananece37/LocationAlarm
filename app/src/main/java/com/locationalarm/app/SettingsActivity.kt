@@ -53,15 +53,6 @@ class SettingsActivity : ToneActivity() {
             }
         }
 
-    private val smsPerm =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-            if (!ok) {
-                cbSms.isChecked = false
-                store.smsOn = false
-                toast("SMS permission denied")
-            }
-        }
-
     private val bgPerm =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -156,8 +147,6 @@ class SettingsActivity : ToneActivity() {
         cbSms.isChecked = store.smsOn
         cbSms.setOnCheckedChangeListener { _, c ->
             store.smsOn = c
-            if (c && ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED)
-                smsPerm.launch(Manifest.permission.SEND_SMS)
             if (c && store.smsNumber.isEmpty()) toast("Now pick a contact to notify")
         }
         updateContact()

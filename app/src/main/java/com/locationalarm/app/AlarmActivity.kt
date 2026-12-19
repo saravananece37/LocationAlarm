@@ -26,7 +26,10 @@ class AlarmActivity : AppCompatActivity() {
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON or
                 WindowManager.LayoutParams.FLAG_DISMISS_KEYGUARD
         )
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF0D47A1.toInt()))
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = false
         setContentView(R.layout.activity_alarm)
+        applySystemBarInsets()
         findViewById<TextView>(R.id.tvTitle).text = intent.getStringExtra("title") ?: "You are almost there!"
         findViewById<TextView>(R.id.tvName).text = intent.getStringExtra("name") ?: ""
         val snooze = intent.getIntExtra("snooze", 5)

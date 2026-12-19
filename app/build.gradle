@@ -5,17 +5,19 @@ plugins {
 
 android {
     namespace 'com.locationalarm.app'
-    compileSdk 34
+    compileSdk 36
 
     defaultConfig {
         applicationId "com.locationalarm.app"
         minSdk 26
-        targetSdk 34
+        targetSdk 36
         versionCode 1
         versionName "1.0"
     }
 
-    // Fixed signing key so every new build installs OVER the old one (data and starred places are kept)
+    // Debug builds keep the fixed key so test installs update in place.
+    // Release builds are signed with YOUR upload key, read from environment variables
+    // (set by the GitHub workflow from repository secrets). The key is never stored in the repo.
     signingConfigs {
         stable {
             storeFile file('stable.keystore')
@@ -23,13 +25,22 @@ android {
             keyAlias 'locationalarm'
             keyPassword 'locationalarm'
         }
+        upload {
+            def ks = System.getenv('UPLOAD_KEYSTORE_FILE')
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv('UPLOAD_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('UPLOAD_KEY_ALIAS')
+                keyPassword System.getenv('UPLOAD_KEY_PASSWORD')
+            }
+        }
     }
 
     buildTypes {
         debug { signingConfig signingConfigs.stable }
         release {
             minifyEnabled false
-            signingConfig signingConfigs.stable
+            if (System.getenv('UPLOAD_KEYSTORE_FILE')) signingConfig signingConfigs.upload
         }
     }
     compileOptions {

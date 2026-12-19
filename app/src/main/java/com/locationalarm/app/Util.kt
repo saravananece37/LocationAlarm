@@ -8,11 +8,14 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.app.Activity
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import android.content.pm.PackageManager
 import android.media.RingtoneManager
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.telephony.SmsManager
 import androidx.core.content.ContextCompat
 import java.util.Calendar
 
@@ -80,17 +83,6 @@ object Alarms {
     }
 }
 
-object Sms {
-    @Suppress("DEPRECATION")
-    fun send(ctx: Context, number: String, text: String) {
-        try {
-            if (ContextCompat.checkSelfPermission(ctx, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) return
-            val sm = SmsManager.getDefault()
-            sm.sendMultipartTextMessage(number, null, sm.divideMessage(text), null, null)
-        } catch (e: Exception) { }
-    }
-}
-
 fun toneTitle(ctx: Context, uriStr: String): String {
     if (uriStr.isEmpty()) return "Default alarm tone"
     val u = Uri.parse(uriStr)
@@ -113,4 +105,17 @@ fun lastKnownLocation(ctx: Context): Location? {
     return listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
         .mapNotNull { try { lm.getLastKnownLocation(it) } catch (e: Exception) { null } }
         .maxByOrNull { it.time }
+}
+
+/** Android 15+ draws apps edge-to-edge. Keep our content clear of the status bar, navigation bar, cutout and keyboard. */
+fun Activity.applySystemBarInsets() {
+    val root = findViewById<View>(android.R.id.content)
+    ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+        val b = insets.getInsets(
+            WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
+        )
+        v.setPadding(b.left, b.top, b.right, b.bottom)
+        insets
+    }
+    ViewCompat.requestApplyInsets(root)
 }

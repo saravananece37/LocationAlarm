@@ -517,10 +517,12 @@ class MainActivity : LockActivity() {
         if (Build.VERSION.SDK_INT < 29) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED) return
         AlertDialog.Builder(this)
-            .setTitle("Allow location all the time")
+            .setTitle("Use location in the background")
             .setMessage(
-                "Scheduled alarms start by themselves while the app is closed, so Android needs " +
-                    "'Allow all the time' for Location.\n\nOn the next screen open Permissions > Location > Allow all the time."
+                "Location Alarm collects your device location, even when the app is closed or not in use, " +
+                    "so that scheduled alarms can start by themselves and ring when you get close to your destination.\n\n" +
+                    "Your location is only compared with your destination on this phone. It is not sent to us or stored on any server.\n\n" +
+                    "On the next screen open Permissions > Location > Allow all the time."
             )
             .setPositiveButton("Continue") { _, _ ->
                 if (Build.VERSION.SDK_INT >= 30)

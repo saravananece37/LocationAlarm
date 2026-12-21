@@ -8,7 +8,7 @@ android {
     compileSdk 36
 
     defaultConfig {
-        applicationId "com.locationalarm.app"
+        applicationId "com.location_alarm.app"
         minSdk 26
         targetSdk 36
         versionCode 1

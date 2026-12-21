@@ -5,6 +5,9 @@ import android.content.Intent
 import android.location.Location
 import android.os.Bundle
 import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.ScrollView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
@@ -30,6 +33,8 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+
+private const val NOMINATIM_UA = "LocationAlarm/1.0 (Android app; com.location_alarm.app)"
 
 class MapPickerActivity : ToneActivity() {
 
@@ -98,6 +103,14 @@ class MapPickerActivity : ToneActivity() {
 
         setActionsEnabled(false)
 
+        // The bottom panel may use at most ~40% of the screen so there is always room to tap the map.
+        val panel = findViewById<ScrollView>(R.id.panel)
+        panel.viewTreeObserver.addOnGlobalLayoutListener {
+            val max = (resources.displayMetrics.heightPixels * 0.40).toInt()
+            val lp = panel.layoutParams
+            if (panel.height > max && lp.height != max) { lp.height = max; panel.layoutParams = lp }
+        }
+
         editId = intent.getLongExtra("edit_id", 0L)
         val editing = editId != 0L
         var startPoint: GeoPoint? = null
@@ -140,9 +153,15 @@ class MapPickerActivity : ToneActivity() {
         findViewById<Button>(R.id.btnMore).setOnClickListener {
             val box = findViewById<View>(R.id.boxOptions)
             box.visibility = if (box.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            val lp = panel.layoutParams
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+            panel.layoutParams = lp
         }
         btnTone.setOnClickListener { chooseTone(toneUri) { toneUri = it; updateToneLabel() } }
         findViewById<Button>(R.id.btnSearch).setOnClickListener { search() }
+        findViewById<EditText>(R.id.etSearch).setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEARCH) { search(); true } else false
+        }
         findViewById<Button>(R.id.btnMyLoc).setOnClickListener {
             val l = lastKnownLocation(this)
             if (l == null) toast("No GPS location yet. Turn GPS on and wait a moment.")
@@ -202,18 +221,39 @@ class MapPickerActivity : ToneActivity() {
         map.invalidate()
     }
 
-    /** Looks up a place name when online. Offline it simply stays empty and you type a name. */
+    /** Builds a short readable name such as "Koyambedu, Chennai" from a Nominatim result. */
+    private fun niceName(o: JSONObject): String {
+        val addr = o.optJSONObject("address")
+        var first = o.optString("name")
+        if (first.isBlank() && addr != null) {
+            for (k in arrayOf("road", "neighbourhood", "suburb", "hamlet", "village", "city_district")) {
+                val v = addr.optString(k)
+                if (v.isNotBlank()) { first = v; break }
+            }
+        }
+        if (first.isBlank()) first = o.optString("display_name").split(",")[0].trim()
+        var city = ""
+        if (addr != null) {
+            for (k in arrayOf("city", "town", "village", "county", "state_district")) {
+                val v = addr.optString(k)
+                if (v.isNotBlank()) { city = v; break }
+            }
+        }
+        return if (city.isNotBlank() && city != first) "$first, $city" else first
+    }
+
+    /** Looks up a place name when online. Offline it simply stays empty (the place is then saved as "Destination"). */
     private fun reverseName(p: GeoPoint) {
         Thread {
             try {
-                val u = URL("https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&lat=${p.latitude}&lon=${p.longitude}")
+                val u = URL("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=${p.latitude}&lon=${p.longitude}")
                 val con = u.openConnection() as HttpURLConnection
-                con.setRequestProperty("User-Agent", "LocationAlarmApp/1.0")
-                con.connectTimeout = 6000
-                con.readTimeout = 6000
+                con.setRequestProperty("User-Agent", NOMINATIM_UA)
+                con.setRequestProperty("Accept-Language", java.util.Locale.getDefault().toLanguageTag())
+                con.connectTimeout = 8000
+                con.readTimeout = 8000
                 val o = JSONObject(con.inputStream.bufferedReader().use { it.readText() })
-                var nm = o.optString("name")
-                if (nm.isBlank()) nm = o.optString("display_name").split(",")[0]
+                val nm = niceName(o)
                 if (nm.isNotBlank()) runOnUiThread {
                     if (selected == p && etName.text.isNullOrBlank()) { etName.setText(nm); autoName = nm }
                 }
@@ -227,7 +267,7 @@ class MapPickerActivity : ToneActivity() {
             toast("Tap on the map to choose a destination first")
             return
         }
-        val needName = action != "start" || findViewById<CheckBox>(R.id.cbStar).isChecked
+        val needName = false // a place without a name is saved as "Destination"
         val base = Place(
             editId, etName.text.toString().trim(), s.latitude, s.longitude, radiusM,
             spTag.selectedItemPosition, toneUri, RING_VALUES[spRing.selectedItemPosition],
@@ -276,11 +316,14 @@ class MapPickerActivity : ToneActivity() {
         }
         Thread {
             try {
-                val u = URL("https://nominatim.openstreetmap.org/search?format=json&limit=5&q=" + URLEncoder.encode(q, "UTF-8"))
+                val bb = map.boundingBox
+                val view = "&viewbox=${bb.lonWest},${bb.latNorth},${bb.lonEast},${bb.latSouth}"
+                val u = URL("https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=8$view&q=" + URLEncoder.encode(q, "UTF-8"))
                 val con = u.openConnection() as HttpURLConnection
-                con.setRequestProperty("User-Agent", "LocationAlarmApp/1.0")
-                con.connectTimeout = 8000
-                con.readTimeout = 8000
+                con.setRequestProperty("User-Agent", NOMINATIM_UA)
+                con.setRequestProperty("Accept-Language", java.util.Locale.getDefault().toLanguageTag())
+                con.connectTimeout = 10000
+                con.readTimeout = 10000
                 val arr = JSONArray(con.inputStream.bufferedReader().use { it.readText() })
                 runOnUiThread { showResults(arr) }
             } catch (e: Exception) {
@@ -290,7 +333,7 @@ class MapPickerActivity : ToneActivity() {
     }
 
     private fun showResults(arr: JSONArray) {
-        if (arr.length() == 0) { toast("Place not found"); return }
+        if (arr.length() == 0) { toast("Place not found. Try a different spelling, add the city name, or tap the map."); return }
         val names = ArrayList<String>()
         for (i in 0 until arr.length()) names.add(arr.getJSONObject(i).optString("display_name").take(90))
         fun go(i: Int) {
@@ -298,7 +341,7 @@ class MapPickerActivity : ToneActivity() {
             val p = GeoPoint(o.getString("lat").toDouble(), o.getString("lon").toDouble())
             map.controller.setZoom(14.0)
             map.controller.setCenter(p)
-            select(p, o.optString("display_name").split(",")[0])
+            select(p, niceName(o))
         }
         if (arr.length() == 1) go(0)
         else AlertDialog.Builder(this).setTitle("Which one?").setItems(names.toTypedArray()) { _, w -> go(w) }.show()
@@ -314,10 +357,10 @@ class MapPickerActivity : ToneActivity() {
             toast("Area too big ($tiles tiles). Zoom in closer and try again.")
             return
         }
-        toast("Downloading $tiles map tiles...")
+        toast("Downloading $tiles map tiles. Keep the app open until it says saved.")
         cm.downloadAreaAsync(this, bb, zMin, zMax, object : CacheManager.CacheManagerCallback {
             override fun onTaskComplete() { runOnUiThread { toast("Offline map saved") } }
-            override fun onTaskFailed(errors: Int) { runOnUiThread { toast("Some tiles failed ($errors). Check internet.") } }
+            override fun onTaskFailed(errors: Int) { runOnUiThread { toast("Offline map: $errors tiles could not be downloaded. Check your internet connection and try again.") } }
             override fun updateProgress(progress: Int, currentZoomLevel: Int, zoomMin: Int, zoomMax: Int) {}
             override fun downloadStarted() {}
             override fun setPossibleTilesInArea(total: Int) {}
